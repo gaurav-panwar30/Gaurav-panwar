@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Firebase user session profile and portal role metadata (PII isolated to owner/admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "portalUserId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "portalRole": { "type": "string", "enum": ["community", "volunteer", "admin", "authority"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "portalUserId", "portalRole", "createdAt", "updatedAt"]
+    },
+    "MetaSeed": {
+      "title": "MetaSeed",
+      "description": "Village cluster seed sentinel and complaint sequence counter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "villageId": { "type": "string", "enum": ["rampur"] },
+        "seededByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "nextComplaintSeq": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "villageId", "seededByUid", "nextComplaintSeq", "createdAt", "updatedAt"]
+    },
+    "WaterPoint": {
+      "title": "WaterPoint",
+      "description": "Registered rural water point in Rampur village.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "villageId": { "type": "string", "enum": ["rampur"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nameHi": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["hand_pump", "borewell", "public_well", "community_tap"] },
+        "ward": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "landmark": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "status": { "type": "string", "enum": ["working", "not_working", "under_maintenance", "quality_concern"] },
+        "alternativeSource": { "type": "string", "enum": ["unknown", "none", "available"] },
+        "peopleServed": { "type": "number" },
+        "installedYear": { "type": "integer" },
+        "registeredBy": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "displayCreatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "villageId",
+        "ownerUid",
+        "name",
+        "nameHi",
+        "type",
+        "ward",
+        "landmark",
+        "lat",
+        "lng",
+        "status",
+        "alternativeSource",
+        "installedYear",
+        "registeredBy",
+        "displayCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Water-point complaint with workflow status, audit log, repair history, and evidence metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "villageId": { "type": "string", "enum": ["rampur"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "submissionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "waterPointId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "No Water",
+            "Pump Damaged",
+            "Leakage",
+            "Low Supply",
+            "Water Quality Concern",
+            "Broken Tap",
+            "Mechanical Failure",
+            "Other"
+          ]
+        },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdByUserId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdByRole": { "type": "string", "enum": ["community", "volunteer", "admin", "authority"] },
+        "filedOnBehalfOfVillager": { "type": "boolean" },
+        "villagerName": { "type": "string", "maxLength": 120 },
+        "displayCreatedAt": { "type": "number" },
+        "displayUpdatedAt": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Submitted",
+            "Under Verification",
+            "Verified",
+            "Assigned",
+            "Accepted",
+            "In Progress",
+            "Awaiting Community Verification",
+            "Resolved",
+            "Rejected",
+            "Duplicate",
+            "Reopened"
+          ]
+        },
+        "evidenceStatus": {
+          "type": "string",
+          "enum": [
+            "Submitted",
+            "Under Verification",
+            "Verified",
+            "Needs More Information",
+            "Rejected - Invalid Evidence",
+            "Duplicate"
+          ]
+        },
+        "photoDataUrl": { "type": "string", "maxLength": 600000 },
+        "photoHash": { "type": "string", "maxLength": 128 },
+        "gps": { "type": "object" },
+        "suspiciousFlags": { "type": "array" },
+        "independentReportCount": { "type": "integer" },
+        "duplicateOfId": { "type": "string", "maxLength": 64 },
+        "assignedDepartmentId": { "type": "string", "maxLength": 64 },
+        "assignedWorkerName": { "type": "string", "maxLength": 120 },
+        "targetDate": { "type": "number" },
+        "acceptedAt": { "type": "number" },
+        "startedAt": { "type": "number" },
+        "completedAt": { "type": "number" },
+        "resolvedAt": { "type": "number" },
+        "adminInstructions": { "type": "string", "maxLength": 500 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "partsReplaced": { "type": "array" },
+        "completionReport": { "type": "string", "maxLength": 1000 },
+        "completionPhotoDataUrl": { "type": "string", "maxLength": 600000 },
+        "repairHistory": { "type": "array" },
+        "auditLog": { "type": "array" },
+        "priorityOverride": { "type": "object" },
+        "aiResults": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "villageId",
+        "ownerUid",
+        "submissionId",
+        "waterPointId",
+        "category",
+        "description",
+        "createdByUserId",
+        "createdByName",
+        "createdByRole",
+        "filedOnBehalfOfVillager",
+        "displayCreatedAt",
+        "displayUpdatedAt",
+        "status",
+        "evidenceStatus",
+        "suspiciousFlags",
+        "independentReportCount",
+        "repairHistory",
+        "auditLog",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportingReport": {
+      "title": "SupportingReport",
+      "description": "Independent villager/volunteer confirmation linked to an existing open complaint.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "villageId": { "type": "string", "enum": ["rampur"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "complaintId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "waterPointId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "displayCreatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "villageId",
+        "ownerUid",
+        "complaintId",
+        "waterPointId",
+        "userId",
+        "userName",
+        "note",
+        "displayCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QualityRecord": {
+      "title": "QualityRecord",
+      "description": "Water quality test or community observation linked to a water point.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "villageId": { "type": "string", "enum": ["rampur"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "waterPointId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "pH": { "type": "number" },
+        "tds": { "type": "number" },
+        "turbidity": { "type": "number" },
+        "fluoride": { "type": "number" },
+        "bacterialResult": { "type": "string", "enum": ["Pass", "Fail", "Pending"] },
+        "seriousFail": { "type": "boolean" },
+        "displayDate": { "type": "number" },
+        "testerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "testerRole": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "method": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Not Tested",
+            "Test Due",
+            "Community Quality Concern",
+            "Verified Test Result",
+            "Requires Further Testing"
+          ]
+        },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "villageId",
+        "ownerUid",
+        "waterPointId",
+        "displayDate",
+        "testerName",
+        "testerRole",
+        "method",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app role-targeted workflow notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "villageId": { "type": "string", "enum": ["rampur"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetRoles": { "type": "array" },
+        "targetUserId": { "type": "string", "maxLength": 64 },
+        "targetDeptId": { "type": "string", "maxLength": 64 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleHi": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bodyEn": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "bodyHi": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "complaintId": { "type": "string", "maxLength": 64 },
+        "waterPointId": { "type": "string", "maxLength": 64 },
+        "displayCreatedAt": { "type": "number" },
+        "readByUserIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "villageId",
+        "ownerUid",
+        "targetRoles",
+        "type",
+        "titleEn",
+        "titleHi",
+        "bodyEn",
+        "bodyHi",
+        "displayCreatedAt",
+        "readByUserIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User session profiles isolated by userId."
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/MetaSeed" },
+      "description": "Rampur seed status and atomic complaint counter."
+    },
+    "/waterPoints/{waterPointId}": {
+      "schema": { "$ref": "#/entities/WaterPoint" },
+      "description": "Registered Rampur water points."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Water-point complaints and full repair/audit history."
+    },
+    "/supportingReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SupportingReport" },
+      "description": "Supporting confirmations attached to complaints."
+    },
+    "/qualityRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/QualityRecord" },
+      "description": "Water quality records and community concerns."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "In-app notifications for Rampur roles."
+    }
+  }
+}

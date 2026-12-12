@@ -1,0 +1,6 @@
+{
+  "name": "JalMitra",
+  "description": "Rural water-point monitoring and repair management platform for Rampur — Report. Prioritize. Repair. Verify.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

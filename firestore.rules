@@ -1,0 +1,499 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedSignedIn() && (
+        request.auth.token.email == 'gp301252006@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isBoundedMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'portalUserId', 'portalRole', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'portalUserId', 'portalRole', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isBoundedString(data.email, 3, 200)
+        && isBoundedString(data.displayName, 1, 120)
+        && isBoundedString(data.portalUserId, 1, 64)
+        && data.portalRole in ['community', 'volunteer', 'admin', 'authority']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMeta(data) {
+      return data.keys().hasAll(['id', 'villageId', 'seededByUid', 'nextComplaintSeq', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'villageId', 'seededByUid', 'nextComplaintSeq', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.villageId == 'rampur'
+        && isValidId(data.seededByUid)
+        && data.nextComplaintSeq is int
+        && data.nextComplaintSeq >= 1
+        && data.nextComplaintSeq <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWaterPoint(data) {
+      return data.keys().hasAll([
+          'id', 'villageId', 'ownerUid', 'name', 'nameHi', 'type', 'ward',
+          'landmark', 'lat', 'lng', 'status', 'alternativeSource',
+          'installedYear', 'registeredBy', 'displayCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'villageId', 'ownerUid', 'name', 'nameHi', 'type', 'ward',
+          'landmark', 'lat', 'lng', 'status', 'alternativeSource', 'peopleServed',
+          'installedYear', 'registeredBy', 'displayCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.villageId == 'rampur'
+        && isValidId(data.ownerUid)
+        && isBoundedString(data.name, 1, 160)
+        && isBoundedString(data.nameHi, 1, 160)
+        && data.type in ['hand_pump', 'borewell', 'public_well', 'community_tap']
+        && isBoundedString(data.ward, 1, 80)
+        && isBoundedString(data.landmark, 1, 180)
+        && data.lat is number
+        && data.lng is number
+        && data.status in ['working', 'not_working', 'under_maintenance', 'quality_concern']
+        && data.alternativeSource in ['unknown', 'none', 'available']
+        && (!('peopleServed' in data) || data.peopleServed == null || (data.peopleServed is number && data.peopleServed >= 0 && data.peopleServed <= 100000))
+        && data.installedYear is int
+        && data.installedYear >= 1950
+        && data.installedYear <= 2100
+        && isBoundedString(data.registeredBy, 1, 120)
+        && data.displayCreatedAt is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll([
+          'id', 'villageId', 'ownerUid', 'submissionId', 'waterPointId',
+          'category', 'description', 'createdByUserId', 'createdByName',
+          'createdByRole', 'filedOnBehalfOfVillager', 'displayCreatedAt',
+          'displayUpdatedAt', 'status', 'evidenceStatus', 'suspiciousFlags',
+          'independentReportCount', 'repairHistory', 'auditLog',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'villageId', 'ownerUid', 'submissionId', 'waterPointId',
+          'category', 'description', 'createdByUserId', 'createdByName',
+          'createdByRole', 'filedOnBehalfOfVillager', 'villagerName',
+          'displayCreatedAt', 'displayUpdatedAt', 'status', 'evidenceStatus',
+          'photoDataUrl', 'photoHash', 'gps', 'suspiciousFlags',
+          'independentReportCount', 'duplicateOfId', 'assignedDepartmentId',
+          'assignedWorkerName', 'targetDate', 'acceptedAt', 'startedAt',
+          'completedAt', 'resolvedAt', 'adminInstructions', 'rejectionReason',
+          'partsReplaced', 'completionReport', 'completionPhotoDataUrl',
+          'repairHistory', 'auditLog', 'priorityOverride', 'aiResults',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.villageId == 'rampur'
+        && isValidId(data.ownerUid)
+        && isBoundedString(data.submissionId, 1, 128)
+        && isValidId(data.waterPointId)
+        && data.category in [
+          'No Water', 'Pump Damaged', 'Leakage', 'Low Supply',
+          'Water Quality Concern', 'Broken Tap', 'Mechanical Failure', 'Other'
+        ]
+        && isBoundedString(data.description, 1, 2000)
+        && isBoundedString(data.createdByUserId, 1, 64)
+        && isBoundedString(data.createdByName, 1, 120)
+        && data.createdByRole in ['community', 'volunteer', 'admin', 'authority']
+        && data.filedOnBehalfOfVillager is bool
+        && (!('villagerName' in data) || data.villagerName == null || isBoundedString(data.villagerName, 0, 120))
+        && data.displayCreatedAt is number
+        && data.displayUpdatedAt is number
+        && data.status in [
+          'Submitted', 'Under Verification', 'Verified', 'Assigned',
+          'Accepted', 'In Progress', 'Awaiting Community Verification',
+          'Resolved', 'Rejected', 'Duplicate', 'Reopened'
+        ]
+        && data.evidenceStatus in [
+          'Submitted', 'Under Verification', 'Verified',
+          'Needs More Information', 'Rejected - Invalid Evidence', 'Duplicate'
+        ]
+        && (!('photoDataUrl' in data) || data.photoDataUrl == null || isBoundedString(data.photoDataUrl, 0, 600000))
+        && (!('photoHash' in data) || data.photoHash == null || isBoundedString(data.photoHash, 0, 128))
+        && (!('gps' in data) || data.gps == null || data.gps is map)
+        && isBoundedStringList(data.suspiciousFlags, 20)
+        && data.independentReportCount is int
+        && data.independentReportCount >= 1
+        && data.independentReportCount <= 10000
+        && (!('duplicateOfId' in data) || data.duplicateOfId == null || isBoundedString(data.duplicateOfId, 0, 64))
+        && (!('assignedDepartmentId' in data) || data.assignedDepartmentId == null || isBoundedString(data.assignedDepartmentId, 0, 64))
+        && (!('assignedWorkerName' in data) || data.assignedWorkerName == null || isBoundedString(data.assignedWorkerName, 0, 120))
+        && (!('targetDate' in data) || data.targetDate == null || data.targetDate is number)
+        && (!('acceptedAt' in data) || data.acceptedAt == null || data.acceptedAt is number)
+        && (!('startedAt' in data) || data.startedAt == null || data.startedAt is number)
+        && (!('completedAt' in data) || data.completedAt == null || data.completedAt is number)
+        && (!('resolvedAt' in data) || data.resolvedAt == null || data.resolvedAt is number)
+        && (!('adminInstructions' in data) || data.adminInstructions == null || isBoundedString(data.adminInstructions, 0, 500))
+        && (!('rejectionReason' in data) || data.rejectionReason == null || isBoundedString(data.rejectionReason, 0, 500))
+        && (!('partsReplaced' in data) || data.partsReplaced == null || isBoundedStringList(data.partsReplaced, 30))
+        && (!('completionReport' in data) || data.completionReport == null || isBoundedString(data.completionReport, 0, 1000))
+        && (!('completionPhotoDataUrl' in data) || data.completionPhotoDataUrl == null || isBoundedString(data.completionPhotoDataUrl, 0, 600000))
+        && isBoundedMapList(data.repairHistory, 50)
+        && isBoundedMapList(data.auditLog, 100)
+        && (!('priorityOverride' in data) || data.priorityOverride == null || data.priorityOverride is map)
+        && (!('aiResults' in data) || data.aiResults == null || data.aiResults is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportingReport(data) {
+      return data.keys().hasAll([
+          'id', 'villageId', 'ownerUid', 'complaintId', 'waterPointId',
+          'userId', 'userName', 'note', 'displayCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'villageId', 'ownerUid', 'complaintId', 'waterPointId',
+          'userId', 'userName', 'note', 'displayCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.villageId == 'rampur'
+        && isValidId(data.ownerUid)
+        && isValidId(data.complaintId)
+        && isValidId(data.waterPointId)
+        && isBoundedString(data.userId, 1, 64)
+        && isBoundedString(data.userName, 1, 120)
+        && isBoundedString(data.note, 1, 500)
+        && data.displayCreatedAt is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQualityRecord(data) {
+      return data.keys().hasAll([
+          'id', 'villageId', 'ownerUid', 'waterPointId', 'displayDate',
+          'testerName', 'testerRole', 'method', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'villageId', 'ownerUid', 'waterPointId', 'pH', 'tds',
+          'turbidity', 'fluoride', 'bacterialResult', 'seriousFail',
+          'displayDate', 'testerName', 'testerRole', 'method', 'status',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.villageId == 'rampur'
+        && isValidId(data.ownerUid)
+        && isValidId(data.waterPointId)
+        && (!('pH' in data) || data.pH == null || data.pH is number)
+        && (!('tds' in data) || data.tds == null || data.tds is number)
+        && (!('turbidity' in data) || data.turbidity == null || data.turbidity is number)
+        && (!('fluoride' in data) || data.fluoride == null || data.fluoride is number)
+        && (!('bacterialResult' in data) || data.bacterialResult == null || data.bacterialResult in ['Pass', 'Fail', 'Pending'])
+        && (!('seriousFail' in data) || data.seriousFail == null || data.seriousFail is bool)
+        && data.displayDate is number
+        && isBoundedString(data.testerName, 1, 120)
+        && isBoundedString(data.testerRole, 1, 120)
+        && isBoundedString(data.method, 1, 160)
+        && data.status in [
+          'Not Tested', 'Test Due', 'Community Quality Concern',
+          'Verified Test Result', 'Requires Further Testing'
+        ]
+        && (!('notes' in data) || data.notes == null || isBoundedString(data.notes, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'villageId', 'ownerUid', 'targetRoles', 'type',
+          'titleEn', 'titleHi', 'bodyEn', 'bodyHi',
+          'displayCreatedAt', 'readByUserIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'villageId', 'ownerUid', 'targetRoles', 'targetUserId',
+          'targetDeptId', 'type', 'titleEn', 'titleHi', 'bodyEn', 'bodyHi',
+          'complaintId', 'waterPointId', 'displayCreatedAt', 'readByUserIds',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.villageId == 'rampur'
+        && isValidId(data.ownerUid)
+        && isBoundedStringList(data.targetRoles, 10)
+        && (!('targetUserId' in data) || data.targetUserId == null || isBoundedString(data.targetUserId, 0, 64))
+        && (!('targetDeptId' in data) || data.targetDeptId == null || isBoundedString(data.targetDeptId, 0, 64))
+        && isBoundedString(data.type, 1, 64)
+        && isBoundedString(data.titleEn, 1, 200)
+        && isBoundedString(data.titleHi, 1, 200)
+        && isBoundedString(data.bodyEn, 1, 500)
+        && isBoundedString(data.bodyHi, 1, 500)
+        && (!('complaintId' in data) || data.complaintId == null || isBoundedString(data.complaintId, 0, 64))
+        && (!('waterPointId' in data) || data.waterPointId == null || isBoundedString(data.waterPointId, 0, 64))
+        && data.displayCreatedAt is number
+        && isBoundedStringList(data.readByUserIds, 50)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection Probe Doc (read-only)
+    match /test/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list, write: if false;
+    }
+
+    // Admin Role Docs (bootstrapped admin email or database doc)
+    match /admins/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    // PII-Isolated User Profiles
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin() && existing().uid is string;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (isOwner(userId) || isAdmin())
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'portalUserId', 'portalRole', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Village Seed Sentinel & Counter
+    match /meta/{metaId} {
+      allow get: if isSignedIn() && isValidId(metaId);
+      allow list: if false;
+      allow create: if isVerifiedSignedIn()
+        && isValidId(metaId)
+        && isValidMeta(incoming())
+        && incoming().id == metaId
+        && incoming().seededByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedSignedIn()
+        && isValidId(metaId)
+        && isValidMeta(incoming())
+        && incoming().id == existing().id
+        && incoming().villageId == existing().villageId
+        && incoming().seededByUid == existing().seededByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nextComplaintSeq', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(metaId);
+    }
+
+    // Registered Rampur Water Points
+    match /waterPoints/{waterPointId} {
+      allow get: if isVerifiedSignedIn() && isValidId(waterPointId);
+      allow list: if isVerifiedSignedIn() && existing().villageId == 'rampur';
+      allow create: if isVerifiedSignedIn()
+        && isValidId(waterPointId)
+        && isValidWaterPoint(incoming())
+        && incoming().id == waterPointId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedSignedIn()
+        && isValidId(waterPointId)
+        && isValidWaterPoint(incoming())
+        && incoming().id == existing().id
+        && incoming().villageId == existing().villageId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'alternativeSource', 'peopleServed', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(waterPointId);
+    }
+
+    // Complaints
+    match /complaints/{complaintId} {
+      allow get: if isVerifiedSignedIn() && isValidId(complaintId);
+      allow list: if isVerifiedSignedIn() && existing().villageId == 'rampur';
+      allow create: if isVerifiedSignedIn()
+        && isValidId(complaintId)
+        && isValidComplaint(incoming())
+        && incoming().id == complaintId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/waterPoints/$(incoming().waterPointId)) ||
+          existsAfter(/databases/$(database)/documents/waterPoints/$(incoming().waterPointId))
+        );
+      allow update: if isVerifiedSignedIn()
+        && isValidId(complaintId)
+        && isValidComplaint(incoming())
+        && incoming().id == existing().id
+        && incoming().villageId == existing().villageId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().submissionId == existing().submissionId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            !(existing().status in ['Rejected', 'Duplicate']) && (
+              // Action: Support Existing Complaint (+1 independent report)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['independentReportCount', 'auditLog', 'displayUpdatedAt', 'updatedAt']) &&
+                incoming().independentReportCount == existing().independentReportCount + 1
+              ) ||
+              // Action: Save Advisory AI Translation
+              incoming().diff(existing()).affectedKeys().hasOnly(['aiResults', 'updatedAt']) ||
+              // Action: Priority Override / Restore on Active Complaint
+              (
+                existing().status != 'Resolved' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['priorityOverride', 'auditLog', 'displayUpdatedAt', 'updatedAt'])
+              ) ||
+              // Action: Workflow / Repair / Verification Update
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'evidenceStatus', 'assignedDepartmentId', 'assignedWorkerName',
+                'targetDate', 'acceptedAt', 'startedAt', 'completedAt', 'resolvedAt',
+                'adminInstructions', 'rejectionReason', 'duplicateOfId', 'partsReplaced',
+                'completionReport', 'completionPhotoDataUrl', 'repairHistory', 'auditLog',
+                'displayUpdatedAt', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(complaintId);
+    }
+
+    // Supporting Reports (must exist alongside parent Complaint & atomically increment count)
+    match /supportingReports/{reportId} {
+      allow get: if isVerifiedSignedIn() && isValidId(reportId);
+      allow list: if isVerifiedSignedIn() && existing().villageId == 'rampur';
+      allow create: if isVerifiedSignedIn()
+        && isValidId(reportId)
+        && isValidSupportingReport(incoming())
+        && incoming().id == reportId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            exists(/databases/$(database)/documents/complaints/$(incoming().complaintId)) &&
+            getAfter(/databases/$(database)/documents/complaints/$(incoming().complaintId)).data.independentReportCount ==
+              get(/databases/$(database)/documents/complaints/$(incoming().complaintId)).data.independentReportCount + 1
+          ) ||
+          (
+            isAdmin() &&
+            existsAfter(/databases/$(database)/documents/complaints/$(incoming().complaintId))
+          )
+        );
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidSupportingReport(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Water Quality Records
+    match /qualityRecords/{recordId} {
+      allow get: if isVerifiedSignedIn() && isValidId(recordId);
+      allow list: if isVerifiedSignedIn() && existing().villageId == 'rampur';
+      allow create: if isVerifiedSignedIn()
+        && isValidId(recordId)
+        && isValidQualityRecord(incoming())
+        && incoming().id == recordId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/waterPoints/$(incoming().waterPointId)) ||
+          existsAfter(/databases/$(database)/documents/waterPoints/$(incoming().waterPointId))
+        );
+      allow update: if isAdmin()
+        && isValidId(recordId)
+        && isValidQualityRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // In-App Notifications
+    match /notifications/{notifId} {
+      allow get: if isVerifiedSignedIn() && isValidId(notifId);
+      allow list: if isVerifiedSignedIn() && existing().villageId == 'rampur';
+      allow create: if isVerifiedSignedIn()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == notifId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedSignedIn()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().villageId == existing().villageId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['readByUserIds', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+  }
+}
